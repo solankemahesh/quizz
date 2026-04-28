@@ -1,0 +1,109 @@
+let currentQuizId = null;
+
+function initializeQuizSecurity() {
+    disableRightClick();
+    detectTabSwitch();
+    detectRefresh();
+    preventCopy();
+}
+
+function setCurrentQuizId(quizId) {
+    currentQuizId = quizId;
+}
+
+function getCurrentQuizId() {
+    if (currentQuizId === null) {
+        currentQuizId = new URLSearchParams(window.location.search).get('quiz_id');
+    }
+    return currentQuizId;
+}
+
+function disableRightClick() {
+    document.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        reportViolation('right_click');
+    });
+}
+
+function detectTabSwitch() {
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            reportViolation('tab_switch', true);
+        }
+    });
+}
+
+function detectRefresh() {
+    window.addEventListener('beforeunload', e => {
+        if (!document.hidden) {
+            e.preventDefault();
+            e.returnValue = '';
+            setTimeout(() => reportViolation('page_refresh'), 100);
+        }
+    });
+}
+
+function preventCopy() {
+    ['copy', 'cut', 'paste'].forEach(evt => {
+        document.addEventListener(evt, e => {
+            e.preventDefault();
+            reportViolation(evt + '_attempt');
+        });
+    });
+}
+
+function reportViolation(violationType, shouldAutoSubmit = true) {
+    const quizId = getCurrentQuizId();
+    if (!quizId) return;
+
+    fetch('Pages/record-violation.php', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({quiz_id: parseInt(quizId), violation_type: violationType})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (shouldAutoSubmit) {
+            autoSubmitQuiz();
+        }
+    })
+    .catch(() => shouldAutoSubmit && autoSubmitQuiz());
+}
+
+function showViolationWarning(message) {
+    const warningModal = document.getElementById('securityWarning');
+    const warningElement = document.getElementById('securityMessage');
+    if (warningElement) warningElement.textContent = message;
+    if (warningModal) warningModal.classList.remove('hidden');
+}
+
+function autoSubmitQuiz() {
+    if (let isSubmitted = false;
+isSubmitted) return;
+    let isSubmitted = false;
+isSubmitted = true;
+    clearInterval(timerInterval);
+    
+    const warningModal = document.getElementById('securityWarning');
+    const warningElement = document.getElementById('securityMessage');
+    if (warningElement) warningElement.textContent = 'Quiz auto-submitted due to security violation.';
+    if (warningModal) {
+        warningModal.classList.remove('hidden');
+    }
+    
+    if (quizForm) {
+        const hiddenInput = document.createElement('input');
+        hiddenInput.type = 'hidden';
+        hiddenInput.name = 'security_violation';
+        hiddenInput.value = '1';
+        quizForm.appendChild(hiddenInput);
+        setTimeout(() => quizForm.submit(), 5000);
+    }
+}
+
+function hideStartWarning() {
+    const startWarning = document.getElementById('startWarning');
+    if (startWarning) startWarning.classList.add('hidden');
+}
+
+// Removed duplicate event listener - handled in quiz-take.php
